@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Ledger</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --felt:#10201A;
+  --felt-dark:#0A1712;
+  --paper:#F6EFDC;
+  --paper-dim:#EDE4CB;
+  --ink:#1D1B16;
+  --ink-soft:#5B5647;
+  --gold:#C7A542;
+  --win:#3E7A5C;
+  --win-bg:#E7F0EA;
+  --loss:#B24444;
+  --loss-bg:#F6E6E4;
+  --pending:#8A7F5E;
+}
+
+*{box-sizing:border-box;}
+body{margin:0;background:var(--felt);color:var(--paper);font-family:'Inter',sans-serif;min-height:100vh;}
+::selection{background:var(--gold);color:var(--ink);}
+
+.wrap{max-width:980px;margin:0 auto;padding:36px 20px 80px;}
+
+/* ---------- header ---------- */
+.hero{text-align:center;padding:18px 0 34px;border-bottom:1px solid rgba(246,239,220,0.12);margin-bottom:34px;}
+.hero .kicker{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;}
+.hero h1{font-family:'Oswald',sans-serif;font-weight:700;font-size:clamp(34px,6vw,56px);letter-spacing:.02em;margin:0;text-transform:uppercase;}
+.hero .sub{font-family:'Inter',sans-serif;color:rgba(246,239,220,0.55);margin-top:8px;font-size:14px;}
+
+/* ---------- login / gate ---------- */
+.login-card{max-width:380px;margin:60px auto;background:var(--paper);color:var(--ink);border-radius:4px;padding:32px 28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45);}
+.login-card h2{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;font-size:22px;}
+.login-card p{color:var(--ink-soft);font-size:13px;margin:0 0 20px;}
+.login-card input{width:100%;padding:12px 14px;border:1px solid #cfc4a2;border-radius:3px;font-family:'Inter',sans-serif;font-size:15px;background:#fff;color:var(--ink);margin-bottom:10px;}
+.login-card button{margin-top:6px;width:100%;padding:12px;border:none;border-radius:3px;background:var(--felt);color:var(--paper);font-family:'Oswald',sans-serif;letter-spacing:.06em;text-transform:uppercase;font-size:14px;cursor:pointer;transition:background .15s;}
+.login-card button:hover{background:var(--felt-dark);}
+.who-list{margin-top:16px;font-size:12px;color:var(--ink-soft);}
+.err{color:var(--loss);font-size:12.5px;margin:-4px 0 10px;font-family:'IBM Plex Mono',monospace;}
+
+/* ---------- totals bar ---------- */
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(246,239,220,0.12);border:1px solid rgba(246,239,220,0.12);border-radius:6px;overflow:hidden;margin-bottom:36px;}
+.total-cell{background:var(--felt);padding:20px 16px;text-align:center;}
+.total-cell .label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:rgba(246,239,220,0.5);margin-bottom:8px;}
+.total-cell .value{font-family:'Oswald',sans-serif;font-size:26px;font-weight:600;}
+.total-cell.net .value{font-size:30px;}
+.pos{color:#7FD9A8;}
+.neg{color:#F0938A;}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:rgba(246,239,220,0.6);flex-wrap:wrap;gap:10px;}
+.topbar button{background:none;border:1px solid rgba(246,239,220,0.3);color:rgba(246,239,220,0.75);padding:6px 12px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;letter-spacing:.05em;}
+.topbar button:hover{border-color:var(--gold);color:var(--gold);}
+
+/* ---------- section tabs ---------- */
+.tabs{display:flex;gap:8px;margin-bottom:20px;}
+.tabs button{flex:1;padding:12px;border:1px solid rgba(246,239,220,0.18);background:rgba(246,239,220,0.03);color:rgba(246,239,220,0.6);font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:13px;cursor:pointer;border-radius:5px;}
+.tabs button.active{background:var(--gold);color:var(--ink);border-color:var(--gold);}
+
+/* ---------- layout ---------- */
+.grid{display:grid;grid-template-columns:340px 1fr;gap:0;align-items:start;}
+@media (max-width:760px){.grid{grid-template-columns:1fr;}}
+
+/* ---------- slip (form) ---------- */
+.slip{background:var(--paper);color:var(--ink);border-radius:6px 0 0 6px;padding:26px 24px 30px;position:relative;}
+@media (max-width:760px){.slip{border-radius:6px;}}
+.slip h3{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:17px;margin:0 0 18px;border-bottom:2px solid var(--ink);padding-bottom:10px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:5px;}
+.field input,.field select{width:100%;padding:9px 10px;border:1px solid #cfc4a2;border-radius:3px;font-family:'Inter',sans-serif;font-size:14px;background:#fffdf7;color:var(--ink);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.calc-preview{background:var(--paper-dim);border:1px dashed #cbbd8f;border-radius:4px;padding:12px 14px;margin:16px 0;font-family:'IBM Plex Mono',monospace;font-size:13px;display:flex;justify-content:space-between;}
+.status-toggle{display:flex;gap:6px;}
+.status-toggle button{flex:1;padding:9px 4px;border:1px solid #cfc4a2;background:#fffdf7;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;color:var(--ink-soft);}
+.status-toggle button.active[data-s="pending"]{background:var(--pending);color:#fff;border-color:var(--pending);}
+.status-toggle button.active[data-s="won"]{background:var(--win);color:#fff;border-color:var(--win);}
+.status-toggle button.active[data-s="lost"]{background:var(--loss);color:#fff;border-color:var(--loss);}
+.add-btn{width:100%;margin-top:16px;padding:13px;border:none;border-radius:3px;background:var(--gold);color:var(--ink);font-family:'Oswald',sans-serif;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:14px;cursor:pointer;}
+.add-btn:hover{filter:brightness(1.06);}
+
+/* accumulator legs */
+.leg-row{display:grid;grid-template-columns:1fr 80px auto;gap:8px;margin-bottom:8px;align-items:center;}
+.leg-row input{padding:8px 9px;border:1px solid #cfc4a2;border-radius:3px;font-family:'Inter',sans-serif;font-size:13px;background:#fffdf7;color:var(--ink);}
+.leg-del{background:none;border:none;color:#b09a5e;cursor:pointer;font-size:16px;}
+.leg-del:hover{color:var(--loss);}
+.add-leg-btn{width:100%;padding:8px;border:1px dashed #cbbd8f;background:var(--paper-dim);border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);cursor:pointer;margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em;}
+.add-leg-btn:hover{border-color:var(--gold);}
+
+/* perforated divider */
+.perf{width:0;position:relative;}
+.perf-line{position:absolute;top:0;bottom:0;left:-1px;width:2px;background:repeating-linear-gradient(to bottom,var(--felt) 0 8px,transparent 8px 16px);}
+@media (max-width:760px){.perf{display:none;}}
+
+/* ---------- ledger ---------- */
+.ledger{background:var(--felt);border:1px solid rgba(246,239,220,0.12);border-left:none;border-radius:0 6px 6px 0;padding:22px 22px 8px;}
+@media (max-width:760px){.ledger{border-left:1px solid rgba(246,239,220,0.12);border-radius:6px;margin-top:20px;}}
+.ledger h3{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:17px;margin:0 0 14px;color:var(--paper);}
+.bet-row{display:grid;grid-template-columns:1fr auto auto auto auto auto;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid rgba(246,239,220,0.08);font-size:13px;}
+.bet-row:last-child{border-bottom:none;}
+.bet-desc{display:flex;flex-direction:column;}
+.bet-desc .t{color:var(--paper);font-weight:500;}
+.bet-desc .m{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(246,239,220,0.45);margin-top:2px;}
+.bet-desc .legs{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(246,239,220,0.4);margin-top:3px;line-height:1.5;}
+.bet-num{font-family:'IBM Plex Mono',monospace;color:rgba(246,239,220,0.75);text-align:right;white-space:nowrap;}
+.pill{font-family:'IBM Plex Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:4px 9px;border-radius:20px;text-align:center;}
+.pill.won{background:var(--win-bg);color:var(--win);}
+.pill.lost{background:var(--loss-bg);color:var(--loss);}
+.pill.pending{background:rgba(246,239,220,0.12);color:var(--pending);}
+.profit{font-family:'IBM Plex Mono',monospace;font-weight:600;text-align:right;}
+.del{background:none;border:none;color:rgba(246,239,220,0.35);cursor:pointer;font-size:15px;padding:2px 4px;}
+.del:hover{color:var(--loss);}
+.empty{color:rgba(246,239,220,0.4);font-size:13px;padding:20px 8px 30px;text-align:center;font-family:'IBM Plex Mono',monospace;}
+
+/* ---------- prior losses ---------- */
+.prior{margin-top:36px;background:rgba(246,239,220,0.04);border:1px solid rgba(246,239,220,0.12);border-radius:6px;padding:22px 24px;}
+.prior h3{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:16px;margin:0 0 4px;}
+.prior .desc{color:rgba(246,239,220,0.5);font-size:12.5px;margin:0 0 16px;}
+.prior-form{display:grid;grid-template-columns:1fr 140px 100px auto;gap:10px;margin-bottom:14px;}
+.prior-form input{padding:9px 10px;border:1px solid rgba(246,239,220,0.25);border-radius:3px;background:rgba(246,239,220,0.06);color:var(--paper);font-family:'Inter',sans-serif;font-size:13px;}
+.prior-form input::placeholder{color:rgba(246,239,220,0.35);}
+.prior-form button{background:var(--gold);color:var(--ink);border:none;border-radius:3px;font-family:'Oswald',sans-serif;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:12px;cursor:pointer;}
+.prior-row{display:grid;grid-template-columns:1fr 140px 100px auto;gap:10px;padding:8px 4px;font-size:13px;border-bottom:1px solid rgba(246,239,220,0.08);align-items:center;}
+.prior-row .amt{font-family:'IBM Plex Mono',monospace;color:var(--loss);text-align:right;}
+.prior-row .by{color:rgba(246,239,220,0.45);font-size:11px;font-family:'IBM Plex Mono',monospace;}
+
+.foot-note{text-align:center;margin-top:40px;font-size:11px;color:rgba(246,239,220,0.3);font-family:'IBM Plex Mono',monospace;}
+.loading{text-align:center;padding:60px 0;color:rgba(246,239,220,0.5);font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="loading">Loading the ledger…</div>
+</div>
+
+<script>
+const STORAGE_BETS = 'ledger:bets';
+const STORAGE_ACCAS = 'ledger:accas';
+const STORAGE_PRIOR = 'ledger:prior-losses';
+const STORAGE_ME = 'ledger:me';
+const STORAGE_PW_HASH = 'ledger:site-password-hash';
+const STORAGE_UNLOCKED = 'ledger:unlocked';
+
+let me = null;
+let unlocked = false;
+let pwHashExists = null; // null = unknown, string = hash, false = not set
+let bets = [];
+let accas = [];
+let priorLosses = [];
+let formStatus = 'pending';
+let accaLegs = [{desc:'',odds:''},{desc:'',odds:''}];
+let activeTab = 'single';
+let dataLoaded = false;
+let loginErr = '';
+
+const app = document.getElementById('app');
+
+async function sha256(text){
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+function fmtMoney(n){
+  const neg = n < 0;
+  const v = Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  return (neg?'-':'') + '$' + v;
+}
+function todayStr(){
+  return new Date().toISOString().slice(0,10);
+}
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+async function init(){
+  try{
+    const u = await window.storage.get(STORAGE_UNLOCKED, false);
+    unlocked = u ? u.value === 'true' : false;
+  }catch(e){ unlocked = false; }
+  try{
+    const pw = await window.storage.get(STORAGE_PW_HASH, true);
+    pwHashExists = pw ? pw.value : false;
+  }catch(e){ pwHashExists = false; }
+  try{
+    const meRes = await window.storage.get(STORAGE_ME, false);
+    me = meRes ? meRes.value : null;
+  }catch(e){ me = null; }
+  await loadData();
+  render();
+}
+
+async function loadData(){
+  try{
+    const b = await window.storage.get(STORAGE_BETS, true);
+    bets = b ? JSON.parse(b.value) : [];
+  }catch(e){ bets = []; }
+  try{
+    const a = await window.storage.get(STORAGE_ACCAS, true);
+    accas = a ? JSON.parse(a.value) : [];
+  }catch(e){ accas = []; }
+  try{
+    const p = await window.storage.get(STORAGE_PRIOR, true);
+    priorLosses = p ? JSON.parse(p.value) : [];
+  }catch(e){ priorLosses = []; }
+  dataLoaded = true;
+}
+
+async function saveBets(){
+  try{ await window.storage.set(STORAGE_BETS, JSON.stringify(bets), true); }
+  catch(e){ console.error('save bets failed', e); }
+}
+async function saveAccas(){
+  try{ await window.storage.set(STORAGE_ACCAS, JSON.stringify(accas), true); }
+  catch(e){ console.error('save accas failed', e); }
+}
+async function savePrior(){
+  try{ await window.storage.set(STORAGE_PRIOR, JSON.stringify(priorLosses), true); }
+  catch(e){ console.error('save prior losses failed', e); }
+}
+
+function profitFor(stake, odds, status){
+  if(status === 'won') return stake * odds - stake;
+  if(status === 'lost') return -stake;
+  return 0;
+}
+function accaOdds(legs){
+  return legs.reduce((p,l)=>p*(parseFloat(l.odds)||1),1);
+}
+
+function computeTotals(){
+  const singleProfit = bets.reduce((s,b)=>s+profitFor(b.stake,b.odds,b.status),0);
+  const accaProfit = accas.reduce((s,a)=>s+profitFor(a.stake, accaOdds(a.legs), a.status),0);
+  const betProfit = singleProfit + accaProfit;
+  const priorTotal = priorLosses.reduce((s,p)=>s+p.amount,0);
+  const staked = bets.reduce((s,b)=>s+b.stake,0) + accas.reduce((s,a)=>s+a.stake,0);
+  const allStatuses = [...bets.map(b=>b.status), ...accas.map(a=>a.status)];
+  const wins = allStatuses.filter(s=>s==='won').length;
+  const losses = allStatuses.filter(s=>s==='lost').length;
+  const pending = allStatuses.filter(s=>s==='pending').length;
+  return { betProfit, priorTotal, net: betProfit - priorTotal, staked, wins, losses, pending };
+}
+
+function render(){
+  if(!dataLoaded || pwHashExists === null){
+    app.innerHTML = '<div class="loading">Loading the ledger…</div>';
+    return;
+  }
+  if(pwHashExists && !unlocked){
+    renderPasswordGate();
+  }else if(!pwHashExists){
+    renderSetPassword();
+  }else if(!me){
+    renderLogin();
+  }else{
+    renderApp();
+  }
+}
+
+function renderSetPassword(){
+  app.innerHTML = `
+    <div class="hero">
+      <div class="kicker">Private ledger</div>
+      <h1>The Ledger</h1>
+      <div class="sub">First time here — set a shared password for the group.</div>
+    </div>
+    <div class="login-card">
+      <h2>Set a password</h2>
+      <p>Anyone with this password can open the ledger. Share it only with your group.</p>
+      ${loginErr?`<div class="err">${escapeHtml(loginErr)}</div>`:''}
+      <input id="pw1" type="password" placeholder="Choose a password" />
+      <input id="pw2" type="password" placeholder="Confirm password" />
+      <button id="set-pw-btn">Save password &amp; continue</button>
+    </div>
+  `;
+  document.getElementById('set-pw-btn').addEventListener('click', doSetPassword);
+  document.getElementById('pw2').addEventListener('keydown', e=>{ if(e.key==='Enter') doSetPassword(); });
+}
+
+async function doSetPassword(){
+  const pw1 = document.getElementById('pw1').value;
+  const pw2 = document.getElementById('pw2').value;
+  if(!pw1 || pw1.length < 4){ loginErr = 'Password should be at least 4 characters.'; render(); return; }
+  if(pw1 !== pw2){ loginErr = "Passwords don't match."; render(); return; }
+  const hash = await sha256(pw1);
+  try{ await window.storage.set(STORAGE_PW_HASH, hash, true); }catch(e){}
+  pwHashExists = hash;
+  unlocked = true;
+  loginErr = '';
+  try{ await window.storage.set(STORAGE_UNLOCKED, 'true', false); }catch(e){}
+  render();
+}
+
+function renderPasswordGate(){
+  app.innerHTML = `
+    <div class="hero">
+      <div class="kicker">Private ledger</div>
+      <h1>The Ledger</h1>
+      <div class="sub">Enter the group password to continue.</div>
+    </div>
+    <div class="login-card">
+      <h2>Locked</h2>
+      <p>Ask whoever set it up for the password.</p>
+      ${loginErr?`<div class="err">${escapeHtml(loginErr)}</div>`:''}
+      <input id="pw-input" type="password" placeholder="Password" />
+      <button id="unlock-btn">Unlock</button>
+    </div>
+  `;
+  const input = document.getElementById('pw-input');
+  input.focus();
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') doUnlock(); });
+  document.getElementById('unlock-btn').addEventListener('click', doUnlock);
+}
+
+async function doUnlock(){
+  const val = document.getElementById('pw-input').value;
+  const hash = await sha256(val);
+  if(hash === pwHashExists){
+    unlocked = true;
+    loginErr = '';
+    try{ await window.storage.set(STORAGE_UNLOCKED, 'true', false); }catch(e){}
+    render();
+  }else{
+    loginErr = 'Wrong password — try again.';
+    render();
+  }
+}
+
+function renderLogin(){
+  app.innerHTML = `
+    <div class="hero">
+      <div class="kicker">Private ledger</div>
+      <h1>The Ledger</h1>
+      <div class="sub">Track stakes, odds and outcomes with the group.</div>
+    </div>
+    <div class="login-card">
+      <h2>Who's this?</h2>
+      <p>Enter your name to sign in. Everyone sees the same running total.</p>
+      <input id="name-input" type="text" placeholder="e.g. Sam" maxlength="24" />
+      <button id="login-btn">Enter the ledger</button>
+      <div class="who-list" id="who-list"></div>
+    </div>
+  `;
+  const input = document.getElementById('name-input');
+  input.focus();
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
+  document.getElementById('login-btn').addEventListener('click', doLogin);
+
+  const names = [...new Set(bets.map(b=>b.by))].slice(0,6);
+  if(names.length){
+    document.getElementById('who-list').textContent = 'Already logging bets: ' + names.join(', ');
+  }
+}
+
+async function doLogin(){
+  const input = document.getElementById('name-input');
+  const val = input.value.trim();
+  if(!val) return;
+  me = val;
+  try{ await window.storage.set(STORAGE_ME, me, false); }catch(e){}
+  render();
+}
+
+async function switchUser(){
+  me = null;
+  try{ await window.storage.delete(STORAGE_ME, false); }catch(e){}
+  render();
+}
+
+async function lockLedger(){
+  unlocked = false;
+  me = null;
+  try{ await window.storage.delete(STORAGE_UNLOCKED, false); }catch(e){}
+  try{ await window.storage.delete(STORAGE_ME, false); }catch(e){}
+  render();
+}
+
+function renderApp(){
+  const t = computeTotals();
+  app.innerHTML = `
+    <div class="hero">
+      <div class="kicker">Private ledger</div>
+      <h1>The Ledger</h1>
+      <div class="sub">Signed in as <strong>${escapeHtml(me)}</strong> · shared with the group</div>
+    </div>
+
+    <div class="totals">
+      <div class="total-cell net">
+        <div class="label">Net total</div>
+        <div class="value ${t.net>=0?'pos':'neg'}">${fmtMoney(t.net)}</div>
+      </div>
+      <div class="total-cell">
+        <div class="label">From bets</div>
+        <div class="value ${t.betProfit>=0?'pos':'neg'}">${fmtMoney(t.betProfit)}</div>
+      </div>
+      <div class="total-cell">
+        <div class="label">Prior losses</div>
+        <div class="value neg">${fmtMoney(t.priorTotal).replace('-','')}</div>
+      </div>
+      <div class="total-cell">
+        <div class="label">Record</div>
+        <div class="value" style="font-size:20px">${t.wins}W&nbsp;–&nbsp;${t.losses}L&nbsp;–&nbsp;${t.pending}P</div>
+      </div>
+    </div>
+
+    <div class="topbar">
+      <span>${bets.length + accas.length} bet${(bets.length+accas.length)===1?'':'s'} logged · ${fmtMoney(t.staked)} total staked</span>
+      <span>
+        <button id="switch-btn">Switch user</button>
+        <button id="lock-btn">Lock ledger</button>
+      </span>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="single" class="${activeTab==='single'?'active':''}">Single bet</button>
+      <button data-tab="acca" class="${activeTab==='acca'?'active':''}">Accumulator</button>
+    </div>
+
+    <div class="grid">
+      ${activeTab==='single' ? renderSingleSlip() : renderAccaSlip()}
+      <div class="perf"><div class="perf-line"></div></div>
+      <div class="ledger">
+        <h3>Running ledger</h3>
+        ${renderBetRows()}
+      </div>
+    </div>
+
+    <div class="prior">
+      <h3>Previous losses</h3>
+      <p class="desc">Losses from before this ledger existed — added into the net total above.</p>
+      <div class="prior-form">
+        <input id="p-desc" type="text" placeholder="e.g. 2025 season, before we tracked" />
+        <input id="p-amount" type="number" step="0.01" min="0" placeholder="Amount lost" />
+        <input id="p-date" type="date" value="${todayStr()}" />
+        <button id="add-prior-btn">Add</button>
+      </div>
+      ${renderPriorRows()}
+    </div>
+
+    <div class="foot-note">Shared with everyone who has the password · data saves automatically</div>
+  `;
+
+  document.getElementById('switch-btn').addEventListener('click', switchUser);
+  document.getElementById('lock-btn').addEventListener('click', lockLedger);
+  document.getElementById('add-prior-btn').addEventListener('click', addPrior);
+  document.querySelectorAll('.tabs button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ activeTab = btn.dataset.tab; render(); });
+  });
+
+  if(activeTab === 'single'){
+    wireSingleSlip();
+  }else{
+    wireAccaSlip();
+  }
+
+  document.querySelectorAll('.del[data-bet]').forEach(btn=>{
+    btn.addEventListener('click', ()=>deleteBet(btn.dataset.bet));
+  });
+  document.querySelectorAll('.del[data-acca]').forEach(btn=>{
+    btn.addEventListener('click', ()=>deleteAcca(btn.dataset.acca));
+  });
+  document.querySelectorAll('.del[data-prior]').forEach(btn=>{
+    btn.addEventListener('click', ()=>deletePrior(btn.dataset.prior));
+  });
+}
+
+function renderSingleSlip(){
+  return `
+      <div class="slip">
+        <h3>New bet slip</h3>
+        <div class="field">
+          <label>Event / description</label>
+          <input id="f-desc" type="text" placeholder="e.g. Arsenal vs Chelsea — over 2.5" />
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Event date</label>
+            <input id="f-date" type="date" value="${todayStr()}" />
+          </div>
+          <div class="field">
+            <label>Odds (decimal)</label>
+            <input id="f-odds" type="number" step="0.01" min="1" placeholder="2.50" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Stake</label>
+          <input id="f-stake" type="number" step="0.01" min="0" placeholder="0.00" />
+        </div>
+        <div class="calc-preview">
+          <span>Potential return</span>
+          <span id="calc-return">$0.00</span>
+        </div>
+        <div class="field">
+          <label>Result</label>
+          <div class="status-toggle" id="status-toggle">
+            <button data-s="pending" class="${formStatus==='pending'?'active':''}" data-s="pending">Pending</button>
+            <button data-s="won" class="${formStatus==='won'?'active':''}">Won</button>
+            <button data-s="lost" class="${formStatus==='lost'?'active':''}">Lost</button>
+          </div>
+        </div>
+        <button class="add-btn" id="add-bet-btn">Add to ledger</button>
+      </div>
+  `;
+}
+
+function renderAccaSlip(){
+  const legsHtml = accaLegs.map((leg,i)=>`
+    <div class="leg-row">
+      <input type="text" class="leg-desc" data-i="${i}" placeholder="Leg ${i+1} e.g. Man City to win" value="${escapeHtml(leg.desc)}" />
+      <input type="number" step="0.01" min="1" class="leg-odds" data-i="${i}" placeholder="Odds" value="${leg.odds}" />
+      <button class="leg-del" data-i="${i}" title="Remove leg">✕</button>
+    </div>
+  `).join('');
+  const combined = accaOdds(accaLegs);
+  return `
+      <div class="slip">
+        <h3>New accumulator slip</h3>
+        <div class="field">
+          <label>Legs</label>
+          ${legsHtml}
+        </div>
+        <button class="add-leg-btn" id="add-leg-btn">+ Add another leg</button>
+        <div class="field">
+          <label>Stake</label>
+          <input id="a-stake" type="number" step="0.01" min="0" placeholder="0.00" />
+        </div>
+        <div class="calc-preview">
+          <span>Combined odds</span>
+          <span id="acca-combined">${combined.toFixed(2)}</span>
+        </div>
+        <div class="calc-preview">
+          <span>Potential return</span>
+          <span id="acca-return">$0.00</span>
+        </div>
+        <div class="field">
+          <label>Result <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-soft)">(one leg losing loses the whole acca)</span></label>
+          <div class="status-toggle" id="acca-status-toggle">
+            <button data-s="pending" class="${formStatus==='pending'?'active':''}">Pending</button>
+            <button data-s="won" class="${formStatus==='won'?'active':''}">Won</button>
+            <button data-s="lost" class="${formStatus==='lost'?'active':''}">Lost</button>
+          </div>
+        </div>
+        <button class="add-btn" id="add-acca-btn">Add to ledger</button>
+      </div>
+  `;
+}
+
+function wireSingleSlip(){
+  const oddsInput = document.getElementById('f-odds');
+  const stakeInput = document.getElementById('f-stake');
+  const updatePreview = ()=>{
+    const odds = parseFloat(oddsInput.value)||0;
+    const stake = parseFloat(stakeInput.value)||0;
+    document.getElementById('calc-return').textContent = fmtMoney(odds*stake);
+  };
+  oddsInput.addEventListener('input', updatePreview);
+  stakeInput.addEventListener('input', updatePreview);
+
+  document.querySelectorAll('#status-toggle button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      formStatus = btn.dataset.s;
+      document.querySelectorAll('#status-toggle button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+  document.getElementById('add-bet-btn').addEventListener('click', addBet);
+}
+
+function wireAccaSlip(){
+  document.querySelectorAll('.leg-desc').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ accaLegs[+inp.dataset.i].desc = inp.value; });
+  });
+  document.querySelectorAll('.leg-odds').forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      accaLegs[+inp.dataset.i].odds = inp.value;
+      updateAccaPreview();
+    });
+  });
+  document.querySelectorAll('.leg-del').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(accaLegs.length <= 2){ alert('An accumulator needs at least 2 legs.'); return; }
+      accaLegs.splice(+btn.dataset.i,1);
+      render();
+    });
+  });
+  document.getElementById('add-leg-btn').addEventListener('click', ()=>{
+    accaLegs.push({desc:'',odds:''});
+    render();
+  });
+  const stakeInput = document.getElementById('a-stake');
+  stakeInput.addEventListener('input', updateAccaPreview);
+
+  document.querySelectorAll('#acca-status-toggle button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      formStatus = btn.dataset.s;
+      document.querySelectorAll('#acca-status-toggle button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+  document.getElementById('add-acca-btn').addEventListener('click', addAcca);
+}
+
+function updateAccaPreview(){
+  const combined = accaOdds(accaLegs);
+  const stake = parseFloat(document.getElementById('a-stake').value)||0;
+  document.getElementById('acca-combined').textContent = combined.toFixed(2);
+  document.getElementById('acca-return').textContent = fmtMoney(combined*stake);
+}
+
+function renderBetRows(){
+  const items = [
+    ...bets.map(b=>({...b, kind:'single', combinedOdds:b.odds})),
+    ...accas.map(a=>({...a, kind:'acca', combinedOdds:accaOdds(a.legs)}))
+  ];
+  if(!items.length){
+    return '<div class="empty">No bets logged yet — fill out a slip to start the ledger.</div>';
+  }
+  const sorted = items.sort((a,b)=> (b.date||'').localeCompare(a.date||'') || b.createdAt - a.createdAt);
+  return sorted.map(b=>{
+    const p = profitFor(b.stake, b.combinedOdds, b.status);
+    const pClass = p>0?'pos':(p<0?'neg':'');
+    const legsLine = b.kind==='acca' ? `<div class="legs">${b.legs.map(l=>escapeHtml(l.desc||'leg')+' @'+(parseFloat(l.odds)||0).toFixed(2)).join(' · ')}</div>` : '';
+    const title = b.kind==='acca' ? `Accumulator (${b.legs.length} legs)` : (b.desc||'Untitled bet');
+    const delAttr = b.kind==='acca' ? `data-acca="${b.id}"` : `data-bet="${b.id}"`;
+    return `
+    <div class="bet-row">
+      <div class="bet-desc">
+        <span class="t">${escapeHtml(title)}</span>
+        <span class="m">${escapeHtml(b.by)} · ${b.date||''}</span>
+        ${legsLine}
+      </div>
+      <div class="bet-num">@${b.combinedOdds.toFixed(2)}</div>
+      <div class="bet-num">stk ${fmtMoney(b.stake)}</div>
+      <div class="pill ${b.status}">${b.status}</div>
+      <div class="profit ${pClass}">${b.status==='pending' ? fmtMoney(b.stake*b.combinedOdds)+' →' : fmtMoney(p)}</div>
+      <button class="del" ${delAttr} title="Delete">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderPriorRows(){
+  if(!priorLosses.length) return '';
+  return priorLosses.map(p=>`
+    <div class="prior-row">
+      <div>${escapeHtml(p.desc||'Prior loss')} <span class="by">· ${escapeHtml(p.by)} · ${p.date||''}</span></div>
+      <div class="amt">-${fmtMoney(p.amount).replace('-','')}</div>
+      <div></div>
+      <button class="del" data-prior="${p.id}" title="Delete">✕</button>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function addBet(){
+  const desc = document.getElementById('f-desc').value.trim();
+  const date = document.getElementById('f-date').value || todayStr();
+  const odds = parseFloat(document.getElementById('f-odds').value);
+  const stake = parseFloat(document.getElementById('f-stake').value);
+
+  if(!desc){ alert('Add a short description of the bet.'); return; }
+  if(!odds || odds < 1){ alert('Enter valid decimal odds (e.g. 2.50).'); return; }
+  if(!stake || stake <= 0){ alert('Enter a stake amount.'); return; }
+
+  bets.push({
+    id: uid(),
+    by: me,
+    desc, date, odds, stake,
+    status: formStatus,
+    createdAt: Date.now()
+  });
+  formStatus = 'pending';
+  await saveBets();
+  render();
+}
+
+async function deleteBet(id){
+  bets = bets.filter(b=>b.id!==id);
+  await saveBets();
+  render();
+}
+
+async function addAcca(){
+  const date = todayStr();
+  const stake = parseFloat(document.getElementById('a-stake').value);
+  const legs = accaLegs.filter(l=>l.desc.trim() && parseFloat(l.odds) >= 1)
+    .map(l=>({desc:l.desc.trim(), odds: parseFloat(l.odds)}));
+
+  if(legs.length < 2){ alert('Add at least 2 legs with a description and odds (1.00 or higher).'); return; }
+  if(!stake || stake <= 0){ alert('Enter a stake amount.'); return; }
+
+  accas.push({
+    id: uid(),
+    by: me,
+    legs, date, stake,
+    status: formStatus,
+    createdAt: Date.now()
+  });
+  formStatus = 'pending';
+  accaLegs = [{desc:'',odds:''},{desc:'',odds:''}];
+  await saveAccas();
+  render();
+}
+
+async function deleteAcca(id){
+  accas = accas.filter(a=>a.id!==id);
+  await saveAccas();
+  render();
+}
+
+async function addPrior(){
+  const desc = document.getElementById('p-desc').value.trim();
+  const amount = parseFloat(document.getElementById('p-amount').value);
+  const date = document.getElementById('p-date').value || todayStr();
+  if(!amount || amount <= 0){ alert('Enter an amount for the previous loss.'); return; }
+
+  priorLosses.push({ id: uid(), by: me, desc, amount, date, createdAt: Date.now() });
+  await savePrior();
+  render();
+}
+
+async function deletePrior(id){
+  priorLosses = priorLosses.filter(p=>p.id!==id);
+  await savePrior();
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
